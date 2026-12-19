@@ -1,12 +1,15 @@
 """E2: replay saved E1 patches under the defence that selects on the same score.
 
-    python code/scripts/camouflage_replay.py RUN [RUN ...]
+    python code/scripts/camouflage_replay.py [--freeze-at K] RUN [RUN ...]
 
 RUN is an E1 output name: results/RUN.json and results/RUN_patches.pt. Writes
-results/RUN_e2.json in E1's layout, so camouflage_summary.py stages it the same way.
+results/RUN_e2.json (RUN_e2fK.json for K > 0) in E1's layout, so camouflage_summary.py
+stages it the same way. --freeze-at K selects at block K and reuses that mask after it;
+K > 0 leaves out the pixel finder, whose mask is set from the pixels.
 A success is an image the defence classifies correctly without the patch and wrongly with it.
 Forward passes only.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -18,17 +21,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fyp import attacks, config, data, models, results, rsa  # noqa: E402
 from finder_attack import install_finder  # noqa: E402
 
-DEFENCE = {"anomaly": "arm 5 (centred, frozen at block 0, anomaly anchor)",
-           "knnfar1": "knnfar1 (centred, frozen at block 0, knnfar1 anchor)",
-           "tv": "pixel finder (centred, frozen at block 0, tv anchor)"}
+DEFENCE = {"anomaly": "anomaly anchor (arm 5 when frozen at block 0)",
+           "knnfar1": "knnfar1 anchor",
+           "tv": "tv anchor (pixel finder)"}
 
 
 class Defended:
     """The plain model with one matching defence installed, or none."""
 
-    def __init__(self, clf, score: str | None, size: int):
+    def __init__(self, clf, score: str | None, size: int, freeze: int = 0):
         self.clf, self.score = clf, score
-        self.cfg = rsa.RSAConfig.for_patch(size, window_rule="centred", freeze_mask_after=0,
+        self.cfg = rsa.RSAConfig.for_patch(size, window_rule="centred", freeze_mask_after=freeze,
                                            select_rule="knnfar1" if score == "knnfar1"
                                            else "anomaly")
 
@@ -61,7 +64,7 @@ def paste(x, pos, patch, top, left):
     return adv
 
 
-def replay(run: str, clf, ds, device, bs=64) -> dict:
+def replay(run: str, clf, ds, device, freeze=0, bs=64) -> dict:
     rec = json.loads((config.RESULTS_ROOT / f"{run}.json").read_text(encoding="utf-8"))
     patches = torch.load(config.RESULTS_ROOT / f"{run}_patches.pt", weights_only=True)
     st = rec["settings"]
@@ -73,12 +76,14 @@ def replay(run: str, clf, ds, device, bs=64) -> dict:
     size = st["size"]
     plain_ok = ~torch.isin(torch.arange(len(x_all)), torch.tensor(rec["clean_wrong"]))
 
+    scores = list(DEFENCE) if freeze == 0 else ["anomaly", "knnfar1"]
     out = dict(purpose="E2: E1 patches replayed under the matching defence",
-               source=run, settings=st, index=rec["index"], defences=DEFENCE,
+               source=run, settings=st, index=rec["index"], freeze_at=freeze,
+               defences={k: f"centred, frozen at block {freeze}, {DEFENCE[k]}" for k in scores},
                clean_correct={}, unconstrained_by_defence={}, capped={},
                plain_mismatches={})
-    for score in DEFENCE:
-        with Defended(clf, score, size) as d:
+    for score in scores:
+        with Defended(clf, score, size, freeze) as d:
             ok = d.correct(x_all, y_all, bs).cpu()
             out["clean_correct"][score] = ok.nonzero().flatten().tolist()
             for key, (pos, patch) in patches.items():
@@ -122,15 +127,20 @@ def self_check():
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--freeze-at", type=int, default=0)
+    ap.add_argument("runs", nargs="+")
+    args = ap.parse_args()
     self_check()
     config.seed_everything()
     device = config.get_device()
     ds, _, class_indices = data.build_dataset()
     clf, _ = models.load_model(class_indices=class_indices, device=device)
-    for run in sys.argv[1:]:
+    for run in args.runs:
         print(run)
-        out = replay(run, clf, ds, device)
-        results.save(f"{run}_e2", out, n_eval_images=len(out["index"]),
+        out = replay(run, clf, ds, device, args.freeze_at)
+        results.save(f"{run}_e2" + (f"f{args.freeze_at}" if args.freeze_at else ""), out, n_eval_images=len(out["index"]),
                      attack_steps=out["settings"]["steps"])
 
 

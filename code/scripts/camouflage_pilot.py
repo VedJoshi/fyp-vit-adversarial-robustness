@@ -24,23 +24,23 @@ from gate_a import paired_seed  # noqa: E402
 SELECTORS = ("anomaly", "knnfar1", "tv")
 
 
-def selector_scores(clf, x: torch.Tensor, selector: str) -> torch.Tensor:
-    """(B, 196) per-token score; block-0 values for the first two, pixels for tv."""
+def selector_scores(clf, x: torch.Tensor, selector: str, blocks=(0,)) -> torch.Tensor:
+    """(L, B, 196) per-token score at each block's values; tv reads pixels, so L = 1."""
     if selector == "tv":
-        return finder_scores("tv", x)
-    with hooks.AttentionCapture(clf, layers=[0], store=("v",), detach=False) as cap:
+        return finder_scores("tv", x)[None]
+    with hooks.AttentionCapture(clf, layers=list(blocks), store=("v",), detach=False) as cap:
         clf(x)
-    return metrics.select_scores(cap.data[0].v, rule=selector)
+    return torch.stack([metrics.select_scores(cap.data[l].v, rule=selector) for l in blocks])
 
 
 def excess(s: torch.Tensor, patch: torch.Tensor, q: float) -> torch.Tensor:
     """Highest patch-token score minus the q-quantile of the other tokens; <= 0 meets the cap."""
-    return s[:, patch].max(1).values - s[:, ~patch].quantile(q, dim=1)
+    return s[..., patch].max(-1).values - s[..., ~patch].quantile(q, dim=-1)
 
 
 def patch_rank(s: torch.Tensor, patch: torch.Tensor) -> torch.Tensor:
     """Share of non-patch tokens scoring below the highest patch token."""
-    return (s[:, ~patch] < s[:, patch].max(1, keepdim=True).values).float().mean(1)
+    return (s[..., ~patch] < s[..., patch].max(-1, keepdim=True).values).float().mean(-1)
 
 
 def main():
@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--quantiles", default="1.0,0.9,0.75,0.5")
     ap.add_argument("--weights", default="1,10,100",
                     help="penalty weights on the cap violation, in clean score std units")
+    ap.add_argument("--cap-blocks", default="0",
+                    help="blocks whose score must meet the cap, e.g. 0,1 (E4); tv reads pixels")
     ap.add_argument("--locations", default="60,60 100,20")
     ap.add_argument("--save-patches", action="store_true",
                     help="also write <out>_patches.pt for replay under a defence (E2/E3)")
@@ -68,6 +70,9 @@ def main():
     quantiles = [float(v) for v in args.quantiles.split(",")]
     weights = [float(v) for v in args.weights.split(",")]
     locations = [tuple(int(v) for v in loc.split(",")) for loc in args.locations.split()]
+    cap_blocks = [int(v) for v in args.cap_blocks.split(",")]
+    if cap_blocks != [0] and "tv" in args.selectors.split():
+        ap.error("tv is a pixel score with no blocks; drop it from --selectors")
 
     config.seed_everything()
     device = config.get_device()
@@ -106,6 +111,7 @@ def main():
     payload = dict(purpose="attack success against the allowed selector score of the patch",
                    settings=dict(size=args.size, steps=args.steps, quantiles=quantiles,
                                  weights=weights, locations=[list(l) for l in locations],
+                                 cap_blocks=cap_blocks,
                                  image_set=args.image_set, smooth_init=args.smooth_init,
                                  seed_offset=args.seed_offset, draw=data.draw_provenance(ds),
                                  test_sha256=data.index_digest(sub.indices)
@@ -137,7 +143,7 @@ def main():
         line = f"({top:>3},{left:>3}) unconstrained  wrong {100 * base.float().mean():6.2f}%"
         for sel in args.selectors.split():
             with torch.no_grad():
-                rank = torch.cat([patch_rank(selector_scores(clf, adv[i:i + bs], sel), patch)
+                rank = torch.cat([patch_rank(selector_scores(clf, adv[i:i + bs], sel), patch)[0]
                                   for i in range(0, n, bs)])
             rec["patch_rank"][sel] = rank.tolist()
             line += f"   {sel} rank median {float(rank.median()):.3f}"
@@ -146,26 +152,28 @@ def main():
 
         for sel in args.selectors.split():
             with torch.no_grad():
-                std = torch.cat([selector_scores(clf, x_all[i:i + bs], sel).std(1)
-                                 for i in range(0, n, bs)])
+                std = torch.cat([selector_scores(clf, x_all[i:i + bs], sel, cap_blocks).std(-1)
+                                 for i in range(0, n, bs)], dim=1)
             for q in quantiles:
                 t0 = time.time()
 
                 def viol(adv, s, q=q, sel=sel):
-                    e = excess(selector_scores(clf, adv, sel), patch, q)
-                    return e / std[s:s + len(adv)]
+                    """(L, B) cap excess per capped block, in clean std units."""
+                    e = excess(selector_scores(clf, adv, sel, cap_blocks), patch, q)
+                    return e / std[:, s:s + len(adv)]
 
                 def accept(adv, s):
                     with torch.no_grad():
-                        return viol(adv, s) <= 0
+                        return viol(adv, s).amax(0) <= 0
 
                 got = torch.zeros(n, dtype=torch.bool, device=device)
                 by_w = {}
                 for w in weights:
-                    adv = attack(top, left, aux=lambda a, s: -viol(a, s).clamp_min(0),
+                    adv = attack(top, left, aux=lambda a, s: -viol(a, s).clamp_min(0).sum(0),
                                  w=w, accept=accept)
                     with torch.no_grad():
-                        ok = torch.cat([viol(adv[i:i + bs], i) <= 0 for i in range(0, n, bs)])
+                        ok = torch.cat([viol(adv[i:i + bs], i).amax(0) <= 0
+                                        for i in range(0, n, bs)])
                     hit = wrong(adv) & ok & clean_ok
                     if args.save_patches:
                         keep(f"{loc}/{sel}/{q}/{w}", adv, ok, top, left)
@@ -187,6 +195,8 @@ def self_check():
     s[0, 1] = 0.25
     assert excess(s, patch, 1.0) < 0 and excess(s, patch, 0.5).abs() < 1e-6
     assert patch_rank(s, patch) == 0.5
+    two = torch.stack([s, s + torch.tensor([0.0, 1.0, 0, 0, 0])])     # block 1 exposes the patch
+    assert excess(two, patch, 1.0).shape == (2, 1) and (excess(two, patch, 1.0).amax(0) > 0).all()
 
 
 if __name__ == "__main__":
