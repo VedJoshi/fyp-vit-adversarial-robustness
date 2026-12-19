@@ -328,11 +328,12 @@ for size in (10, 20, 30, 40, 50):
         mu = v[:, :, 1:, :].mean(dim=2, keepdim=True)
         return (torch.where(mask[:, None, :, None], mu.expand_as(v), v.detach()) * gout).sum()
 
+    fns = {"intended": lambda v: op(v, "intended"),
+           "released": lambda v: op(v, "released"),
+           "literal scatter": literal,
+           "mean path": mean_path}
     errs, grads = {}, {}
-    for name, f in (("intended", lambda v: op(v, "intended")),
-                    ("released", lambda v: op(v, "released")),
-                    ("literal scatter", literal),
-                    ("mean path", mean_path)):
+    for name, f in fns.items():
         v = v0.clone().requires_grad_(True)
         (grads[name],) = torch.autograd.grad(f(v), v)
         errs[name] = fd_rel_err(f, v0, grads[name])
@@ -341,6 +342,10 @@ for size in (10, 20, 30, 40, 50):
     check(f"{size}px op, released and literal scatter do not",
           errs["released"] > 1e-2 and errs["literal scatter"] > 1e-2,
           f"rel {errs['released']:.1e} / {errs['literal scatter']:.1e}")
+    # Intended only: a failing fast gradcheck rebuilds the full Jacobian for its message.
+    check(f"{size}px op, torch.autograd.gradcheck passes intended",
+          torch.autograd.gradcheck(fns["intended"], (v0.clone().requires_grad_(True),),
+                                   fast_mode=True, raise_exception=False))
     # Literal = true gradient + 196 extra copies of the mean-path gradient, i.e. that path x197.
     expected = grads["intended"] + (config.N_TOKENS - 1) * grads["mean path"]
     gap = ((grads["literal scatter"] - expected).abs().max()
@@ -363,6 +368,10 @@ for mode in rsa.BACKWARDS:
         err = fd_rel_err(f, x0, g)
         f(x0 + 1e-6 * torch.ones_like(x0))
         same_sel = all(torch.equal(m0[i], m) for i, m in handle.masks().items())
+        if mode == "intended":
+            check("end to end, backward='intended' torch.autograd.gradcheck passes",
+                  torch.autograd.gradcheck(f, (x0.clone().requires_grad_(True),),
+                                           fast_mode=True, raise_exception=False))
     ok = (err < 1e-6) if mode == "intended" else (err > 1e-2)
     check(f"end to end, backward='{mode}' {'matches' if mode == 'intended' else 'misses'} "
           f"finite differences", ok and same_sel,
