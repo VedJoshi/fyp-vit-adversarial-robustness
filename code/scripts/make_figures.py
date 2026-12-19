@@ -107,40 +107,66 @@ def fig_selection():
     save(fig, "fig_selection")
 
 
+SCORES = [("anomaly", "RSA's value-anomaly score", BLUE, "o"),
+          ("knnfar1", "Neighbour distance", ORANGE, "s"),
+          ("tv", "Pixel variation", AQUA, "D")]
+
+
 def fig_camouflage():
-    """Pilot: images broken as the patch is forced to look ordinary, per score."""
-    ci = {f["key"]: f for f in load("confidence_intervals.json")["figures"]}
+    """E2 development run: images broken under the matching defence, by camouflage cap."""
+    cells = load("camo_e2_dev_summary.json")["cells"]
     qs = ["1.0", "0.9", "0.75", "0.5"]
-    names = [("anomaly", "RSA's value-anomaly score", BLUE, "o"),
-             ("knnfar1", "Neighbour distance", ORANGE, "s"),
-             ("tv", "Pixel variation", AQUA, "D")]
-    x = list(range(len(qs)))
-    fig, ax = plt.subplots(figsize=(5.6, 2.9))
-    none = ci["camo_none"]
-    ax.axhline(none["pct"], color=INK2, lw=1, ls=":")
-    ax.annotate(f"no cap: {none['pct']:.1f}%", (x[-1], none["pct"]), xytext=(0, 4),
-                textcoords="offset points", ha="right", fontsize=8, color=INK2)
-    for j, (sel, label, colour, marker) in enumerate(names):
-        fs = [ci[f"camo_{sel}_{q}"] for q in qs]
-        xs = [v + (j - 1) * 0.06 for v in x]
-        ax.plot(xs, [f["pct"] for f in fs], color=colour, marker=marker, label=label)
-        ax.errorbar(xs, [f["pct"] for f in fs],
-                    yerr=[[f["pct"] - f["ci"][0] for f in fs], [f["ci"][1] - f["pct"] for f in fs]],
-                    color=colour, capsize=2, lw=1, fmt="none")
-    ax.set_xticks(x, ["1.0\n(most unusual\nordinary tile)", "0.9", "0.75",
-                      "0.5\n(typical\nordinary tile)"])
-    ax.legend(loc="upper right", bbox_to_anchor=(1, 0.84), fontsize=8)
-    ax.set(xlim=(-0.3, 3.3), ylim=(-3, 100), ylabel="Images broken (%)",
+    fig, ax = plt.subplots(figsize=(5.6, 3.0))
+    ax.axvline(0.5, color=GRID, lw=1)
+    for j, (sel, label, colour, marker) in enumerate(SCORES):
+        dx = (j - 1) * 0.08
+        none, capped = cells[f"none/{sel}"], [cells[f"{sel}/{q}"] for q in qs]
+        for xs, fs, ls in (([dx], [none], "none"), ([k + 1 + dx for k in range(4)], capped, "-")):
+            ys = [f["pct"] for f in fs]
+            ax.plot(xs, ys, color=colour, marker=marker, ls=ls,
+                    label=label if ls == "-" else None)
+            ax.errorbar(xs, ys, yerr=[[y - f["ci"][0] for y, f in zip(ys, fs)],
+                                      [f["ci"][1] - y for y, f in zip(ys, fs)]],
+                        color=colour, capsize=2, lw=1, fmt="none")
+    ax.set_xticks(range(5), ["no cap", "1.0\n(most unusual\nordinary tile)", "0.9", "0.75",
+                             "0.5\n(typical\nordinary tile)"])
+    ax.legend(loc="upper right", fontsize=8)
+    ax.set(xlim=(-0.4, 4.4), ylim=(-3, 100), ylabel="Images broken under the defence (%)",
            xlabel="Cap: the patch may be no more unusual than this quantile of ordinary tiles")
-    ax.set_title("A camouflaged patch still works; tighter camouflage costs the attacker",
-                 loc="left")
-    fig.text(0, -0.2, "Pilot, plain model, 128 development images, 100 attack steps. Each point "
-             "is a lower bound: a stronger attack can only raise it. Bars: 95% Wilson intervals.",
-             color=INK2, fontsize=7.5)
-    save(fig, "fig_camouflage_pilot")
+    ax.set_title("Selection defences stop plain patches, not camouflaged ones", loc="left")
+    fig.text(0, -0.2, "Development run: 128 images, 100 and 400 attack steps, two starts, two "
+             "locations; patches replayed under the defence that\nselects on the same score. "
+             "No cell had settled at 400 steps, so each point is a lower bound. "
+             "Bars: 95% Wilson intervals.", color=INK2, fontsize=7.5)
+    save(fig, "fig_camouflage_dev")
+
+
+def fig_blocks():
+    """E3: at each block, how often the defence's window fully covers the patch."""
+    blocks = load("camo_e3_dev.json")["blocks"]
+    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.6), sharey=True)
+    for ax, (sel, label, _, _) in zip(axes, SCORES[:2]):
+        for kind, name, colour, marker in (("none", "Plain patch", BLUE, "o"),
+                                           ("capped", "Hidden at block 0 (cap 1.0)", ORANGE, "s")):
+            rec = blocks[f"{kind}/{sel}"]
+            ls = sorted(rec, key=int)
+            ax.plot([int(l) for l in ls], [100 * rec[l]["full"] for l in ls], color=colour,
+                    marker=marker, markersize=4, label=name)
+        ax.set_title(label, loc="left", fontsize=9)
+        ax.set(xticks=range(0, 12, 2), xlabel="Block", ylim=(-3, 103))
+    axes[0].set_ylabel("Patch fully covered (%)")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper left", ncol=2, fontsize=8,
+               bbox_to_anchor=(0, 1.06))
+    fig.suptitle("A patch hidden from block 0 is found again at block 1", x=0, ha="left",
+                 fontsize=10, y=1.13)
+    fig.text(0, -0.16, "Development run, plain model: the centred 3x3 block on each block's "
+             "top-scoring tile. Pools 128 images, 2 locations and 4 runs,\nwhich share images, "
+             "so no intervals are drawn.", color=INK2, fontsize=7.5)
+    save(fig, "fig_blocks_dev")
 
 
 if __name__ == "__main__":
     fig_reproduction()
     fig_selection()
     fig_camouflage()
+    fig_blocks()
