@@ -1,0 +1,380 @@
+{
+  "_meta": {
+    "written_utc": "2026-12-19T10:42:12+00:00",
+    "git_commit": null,
+    "git_dirty": null,
+    "scale": "full",
+    "dataset": "imagenet100",
+    "model": "deit_small_patch16_224",
+    "n_eval_images": 128,
+    "attack_steps": 400,
+    "scale_n_eval_images": 512,
+    "scale_attack_steps": 100,
+    "seed": 0,
+    "torch": "2.7.0+cu118",
+    "timm": "1.0.15",
+    "device": "NVIDIA TITAN V",
+    "is_result": true,
+    "full_sample": false
+  },
+  "purpose": "E3: rank and coverage of the patch at every block",
+  "runs": [
+    "camo_e4_dev_100u",
+    "camo_e4_dev_100s",
+    "camo_e4_dev_400u",
+    "camo_e4_dev_400s"
+  ],
+  "rank_bar": 0.95,
+  "full_bar": 0.5,
+  "window": 3,
+  "blocks": {
+    "none/anomaly": {
+      "0": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.9853515625,
+        "partial": 0.00390625,
+        "both": true
+      },
+      "1": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.93359375,
+        "partial": 0.0009765625,
+        "both": true
+      },
+      "2": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.9287109375,
+        "partial": 0.0078125,
+        "both": true
+      },
+      "3": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.6640625,
+        "partial": 0.0234375,
+        "both": true
+      },
+      "4": {
+        "n": 1024,
+        "median_rank": 0.984375,
+        "full": 0.271484375,
+        "partial": 0.046875,
+        "both": false
+      },
+      "5": {
+        "n": 1024,
+        "median_rank": 0.9895833730697632,
+        "full": 0.30859375,
+        "partial": 0.03515625,
+        "both": false
+      },
+      "6": {
+        "n": 1024,
+        "median_rank": 0.96875,
+        "full": 0.1953125,
+        "partial": 0.0234375,
+        "both": false
+      },
+      "7": {
+        "n": 1024,
+        "median_rank": 0.96875,
+        "full": 0.177734375,
+        "partial": 0.0380859375,
+        "both": false
+      },
+      "8": {
+        "n": 1024,
+        "median_rank": 0.9739583730697632,
+        "full": 0.2919921875,
+        "partial": 0.048828125,
+        "both": false
+      },
+      "9": {
+        "n": 1024,
+        "median_rank": 0.9947916865348816,
+        "full": 0.4326171875,
+        "partial": 0.0478515625,
+        "both": false
+      },
+      "10": {
+        "n": 1024,
+        "median_rank": 0.9947916865348816,
+        "full": 0.4404296875,
+        "partial": 0.048828125,
+        "both": false
+      },
+      "11": {
+        "n": 1024,
+        "median_rank": 0.9947916865348816,
+        "full": 0.404296875,
+        "partial": 0.060546875,
+        "both": false
+      }
+    },
+    "none/knnfar1": {
+      "0": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.984375,
+        "partial": 0.001953125,
+        "both": true
+      },
+      "1": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.9931640625,
+        "partial": 0.0029296875,
+        "both": true
+      },
+      "2": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.978515625,
+        "partial": 0.0029296875,
+        "both": true
+      },
+      "3": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.9140625,
+        "partial": 0.0029296875,
+        "both": true
+      },
+      "4": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.892578125,
+        "partial": 0.0048828125,
+        "both": true
+      },
+      "5": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.8857421875,
+        "partial": 0.001953125,
+        "both": true
+      },
+      "6": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.673828125,
+        "partial": 0.015625,
+        "both": true
+      },
+      "7": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.5263671875,
+        "partial": 0.0205078125,
+        "both": true
+      },
+      "8": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.5478515625,
+        "partial": 0.0283203125,
+        "both": true
+      },
+      "9": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.755859375,
+        "partial": 0.009765625,
+        "both": true
+      },
+      "10": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.7470703125,
+        "partial": 0.0185546875,
+        "both": true
+      },
+      "11": {
+        "n": 1024,
+        "median_rank": 1.0,
+        "full": 0.7841796875,
+        "partial": 0.0224609375,
+        "both": true
+      }
+    },
+    "capped/anomaly": {
+      "0": {
+        "n": 1015,
+        "median_rank": 0.9947916865348816,
+        "full": 0.014778325123152709,
+        "partial": 0.0374384236453202,
+        "both": false
+      },
+      "1": {
+        "n": 1015,
+        "median_rank": 0.9895833730697632,
+        "full": 0.0,
+        "partial": 0.05123152709359606,
+        "both": false
+      },
+      "2": {
+        "n": 1015,
+        "median_rank": 1.0,
+        "full": 0.6729064039408867,
+        "partial": 0.0187192118226601,
+        "both": true
+      },
+      "3": {
+        "n": 1015,
+        "median_rank": 0.9739583730697632,
+        "full": 0.21576354679802956,
+        "partial": 0.030541871921182268,
+        "both": false
+      },
+      "4": {
+        "n": 1015,
+        "median_rank": 0.9427083730697632,
+        "full": 0.09359605911330049,
+        "partial": 0.0729064039408867,
+        "both": false
+      },
+      "5": {
+        "n": 1015,
+        "median_rank": 0.953125,
+        "full": 0.12512315270935961,
+        "partial": 0.05517241379310345,
+        "both": false
+      },
+      "6": {
+        "n": 1015,
+        "median_rank": 0.9375,
+        "full": 0.06403940886699508,
+        "partial": 0.029556650246305417,
+        "both": false
+      },
+      "7": {
+        "n": 1015,
+        "median_rank": 0.9427083730697632,
+        "full": 0.11921182266009853,
+        "partial": 0.04729064039408867,
+        "both": false
+      },
+      "8": {
+        "n": 1015,
+        "median_rank": 0.9375,
+        "full": 0.1310344827586207,
+        "partial": 0.04729064039408867,
+        "both": false
+      },
+      "9": {
+        "n": 1015,
+        "median_rank": 0.9791666865348816,
+        "full": 0.22266009852216748,
+        "partial": 0.04926108374384237,
+        "both": false
+      },
+      "10": {
+        "n": 1015,
+        "median_rank": 0.9947916865348816,
+        "full": 0.41970443349753694,
+        "partial": 0.023645320197044337,
+        "both": false
+      },
+      "11": {
+        "n": 1015,
+        "median_rank": 0.9947916865348816,
+        "full": 0.41674876847290643,
+        "partial": 0.05024630541871921,
+        "both": false
+      }
+    },
+    "capped/knnfar1": {
+      "0": {
+        "n": 1201,
+        "median_rank": 0.9947916865348816,
+        "full": 0.005828476269775187,
+        "partial": 0.09159034138218151,
+        "both": false
+      },
+      "1": {
+        "n": 1201,
+        "median_rank": 0.9947916865348816,
+        "full": 0.02164862614487927,
+        "partial": 0.06994171523730225,
+        "both": false
+      },
+      "2": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.8151540383014155,
+        "partial": 0.014154870940882597,
+        "both": true
+      },
+      "3": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.5437135720233139,
+        "partial": 0.019983347210657785,
+        "both": true
+      },
+      "4": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.6661115736885929,
+        "partial": 0.00832639467110741,
+        "both": true
+      },
+      "5": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.7485428809325562,
+        "partial": 0.004995836802664446,
+        "both": true
+      },
+      "6": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.5836802664446294,
+        "partial": 0.029142381348875937,
+        "both": true
+      },
+      "7": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.5312239800166528,
+        "partial": 0.020815986677768527,
+        "both": true
+      },
+      "8": {
+        "n": 1201,
+        "median_rank": 0.9947916865348816,
+        "full": 0.38218151540383016,
+        "partial": 0.03913405495420483,
+        "both": false
+      },
+      "9": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.6036636136552873,
+        "partial": 0.03330557868442964,
+        "both": true
+      },
+      "10": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.7835137385512073,
+        "partial": 0.017485428809325562,
+        "both": true
+      },
+      "11": {
+        "n": 1201,
+        "median_rank": 1.0,
+        "full": 0.8168193172356369,
+        "partial": 0.017485428809325562,
+        "both": true
+      }
+    }
+  },
+  "mechanism_supported": {
+    "anomaly": false,
+    "knnfar1": false
+  }
+}

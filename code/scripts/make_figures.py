@@ -142,26 +142,28 @@ def fig_camouflage():
 
 
 def fig_blocks():
-    """E3: at each block, how often the defence's window fully covers the patch."""
-    blocks = load("camo_e3_dev.json")["blocks"]
+    """E3 and E4: at each block, how often the defence's window fully covers the patch."""
+    e3, e4 = load("camo_e3_dev.json")["blocks"], load("camo_e4_e3_dev.json")["blocks"]
     fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.6), sharey=True)
     for ax, (sel, label, _, _) in zip(axes, SCORES[:2]):
-        for kind, name, colour, marker in (("none", "Plain patch", BLUE, "o"),
-                                           ("capped", "Hidden at block 0 (cap 1.0)", ORANGE, "s")):
-            rec = blocks[f"{kind}/{sel}"]
+        for src, kind, name, colour, marker in (
+                (e3, "none", "Plain patch", BLUE, "o"),
+                (e3, "capped", "Hidden at block 0", ORANGE, "s"),
+                (e4, "capped", "Hidden at blocks 0 and 1", AQUA, "D")):
+            rec = src[f"{kind}/{sel}"]
             ls = sorted(rec, key=int)
             ax.plot([int(l) for l in ls], [100 * rec[l]["full"] for l in ls], color=colour,
                     marker=marker, markersize=4, label=name)
         ax.set_title(label, loc="left", fontsize=9)
         ax.set(xticks=range(0, 12, 2), xlabel="Block", ylim=(-3, 103))
     axes[0].set_ylabel("Patch fully covered (%)")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper left", ncol=2, fontsize=8,
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper left", ncol=3, fontsize=8,
                bbox_to_anchor=(0, 1.06))
-    fig.suptitle("A patch hidden from block 0 is found again at block 1", x=0, ha="left",
+    fig.suptitle("A patch hidden from the first blocks is found again one block later", x=0, ha="left",
                  fontsize=10, y=1.13)
     fig.text(0, -0.16, "Development run, plain model: the centred 3x3 block on each block's "
-             "top-scoring tile. Pools 128 images, 2 locations and 4 runs,\nwhich share images, "
-             "so no intervals are drawn.", color=INK2, fontsize=7.5)
+             "top-scoring tile; hidden patches at cap 1.0. Pools 128\nimages, 2 locations and 4 "
+             "runs, which share images, so no intervals are drawn.", color=INK2, fontsize=7.5)
     save(fig, "fig_blocks_dev")
 
 
