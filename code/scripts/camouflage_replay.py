@@ -48,6 +48,8 @@ class Defended:
 
     @torch.no_grad()
     def correct(self, x, y, bs):
+        if not len(x):                       # a cell where no patch met the cap
+            return torch.zeros(0, dtype=torch.bool, device=x.device)
         return torch.cat([attacks.accuracy(self.clf, x[i:i + bs], y[i:i + bs])
                           for i in range(0, len(x), bs)])
 
