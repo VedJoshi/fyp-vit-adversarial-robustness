@@ -86,6 +86,9 @@ def seed_everything(seed: int = SEED) -> None:
 def get_device() -> torch.device:
     """Use CUDA only when a device is visible; otherwise use CPU."""
     usable = torch.cuda.is_available() and torch.cuda.device_count() > 0
+    # Full fp32 on A100/H100 too, so results match the TITAN V and T4 runs.
+    torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cuda.matmul.allow_tf32 = False
     return torch.device("cuda" if usable else "cpu")
 
 
